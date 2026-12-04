@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>斯涅耳定律 (Snell's Law) 實驗數據分析工具</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Chart.js 用於繪製數據圖表 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 載入 Google Fonts (Noto Sans TC & Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* 自訂數字輸入框樣式，隱藏預設上下箭頭以保持版面整潔 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽與原理簡介 -->
+    <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="bg-blue-500/30 border border-blue-400/40 text-blue-100 text-xs font-semibold px-2.5 py-1 rounded-full">物理科光學實驗</span>
+                        <span class="text-blue-200 text-sm">Snell's Law Data Analyzer</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-bold mt-2 tracking-tight">斯涅耳定律 (Snell's Law) 實驗數據分析</h1>
+                </div>
+                
+                <!-- 核心公式卡片 -->
+                <div class="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-5 py-3 text-sm sm:text-base">
+                    <div class="font-medium text-blue-100 text-xs mb-1">光線由空氣 ($n_1 \approx 1$) 進入介質 ($n$)：</div>
+                    <div class="font-mono text-lg sm:text-xl font-bold text-amber-300 tracking-wide">
+                        sin i / sin r = n <span class="text-sm font-normal text-white ml-2">(斜率 = 折射率 n)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- 提示訊息框 (替代 alert) -->
+        <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg text-sm flex items-center gap-2 transition-opacity duration-300">
+            <span id="toast-icon">ℹ️</span>
+            <span id="toast-msg">訊息內容</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- 左側欄：實驗數據輸入表 (佔 5 欄) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-100 bg-slate-50/70">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            實驗數據記錄表
+                        </h2>
+                        <span class="text-xs text-slate-500 bg-slate-200/70 px-2.5 py-1 rounded-md">角度範圍：0° – 90°</span>
+                    </div>
+                    
+                    <!-- 操作按鈕列 -->
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="loadSampleData()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg transition shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                            載入範例數據 (玻璃塊)
+                        </button>
+                        <button onclick="addRow()" class="inline-flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition shadow-sm cursor-pointer">
+                            <span>+ 新增一列</span>
+                        </button>
+                        <button onclick="clearAllData()" class="inline-flex items-center justify-center gap-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
+                            <span>清除全部</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 數據表格 -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-center border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 border-b border-slate-200 text-xs sm:text-sm">
+                                <th class="py-3 px-2 font-semibold w-12">#</th>
+                                <th class="py-3 px-2 font-semibold text-blue-800">入射角 <i>i</i> (°)</th>
+                                <th class="py-3 px-2 font-semibold text-indigo-800">折射角 <i>r</i> (°)</th>
+                                <th class="py-3 px-2 font-semibold">sin <i>i</i></th>
+                                <th class="py-3 px-2 font-semibold">sin <i>r</i></th>
+                                <th class="py-3 px-2 font-semibold text-emerald-700"><i>n</i> = sin <i>i</i> / sin <i>r</i></th>
+                                <th class="py-3 px-1 w-8"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-table-body" class="divide-y divide-slate-100">
+                            <!-- 由 JavaScript 動態生成資料列 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 表格底部操作與匯出 -->
+                <div class="p-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <span>提示：輸入角度後圖表會自動即時更新</span>
+                    <button onclick="exportCSV()" class="inline-flex items-center gap-1 text-slate-700 hover:text-blue-600 font-medium bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        匯出 CSV 表格
+                    </button>
+                </div>
+            </section>
+
+            <!-- 右側欄：實驗結果分析與雙圖表 (佔 7 欄) -->
+            <section class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- 實驗分析總結卡片 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                        </svg>
+                        實驗結果與斜率分析
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <!-- 指標 1：圖表斜率 (折射率 n) -->
+                        <div class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 rounded-xl p-4">
+                            <div class="text-xs font-semibold text-blue-700 uppercase tracking-wider">最佳擬合直線斜率</div>
+                            <div class="mt-1 flex items-baseline gap-2">
+                                <span id="stat-slope" class="text-2xl sm:text-3xl font-bold text-blue-900">--</span>
+                                <span class="text-xs text-blue-600 font-medium">(測得折射率 <i>n</i>)</span>
+                            </div>
+                            <div id="stat-equation" class="mt-1.5 text-xs font-mono text-slate-600">方程式：尚無足夠數據</div>
+                        </div>
+
+                        <!-- 指標 2：線性相關度 R² -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4">
+                            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">線性擬合度 (R²)</div>
+                            <div class="mt-1 flex items-baseline gap-2">
+                                <span id="stat-r2" class="text-2xl sm:text-3xl font-bold text-slate-800">--</span>
+                            </div>
+                            <div class="mt-1.5 text-xs text-slate-500">越接近 1.000 代表越符合正比直線</div>
+                        </div>
+
+                        <!-- 指標 3：各組比值平均值 -->
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4">
+                            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">平均比值 (sin i / sin r)</div>
+                            <div class="mt-1 flex items-baseline gap-2">
+                                <span id="stat-avg-n" class="text-2xl sm:text-3xl font-bold text-emerald-700">--</span>
+                            </div>
+                            <div id="stat-valid-count" class="mt-1.5 text-xs text-slate-500">有效數據組數：0 組</div>
+                        </div>
+                    </div>
+
+                    <!-- 物理概念引導說明 -->
+                    <div class="mt-4 bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 text-xs sm:text-sm text-amber-900 leading-relaxed">
+                        <strong>💡 觀察重點：</strong>
+                        比較下方兩張圖表！左圖（<strong><i>i</i> 對 <i>r</i></strong>）呈現<strong>彎曲的曲線</strong>，表示入射角與折射角並非正比關係；
+                        右圖（<strong>sin <i>i</i> 對 sin <i>r</i></strong>）則是一條<strong>通過原點的直線</strong>，驗證了斯涅耳定律，且該直線的<strong>斜率</strong>即為該透明介質的折射率 <i>n</i>！
+                    </div>
+                </div>
+
+                <!-- 雙圖表並排區塊 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- 圖表 1：i against r -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col">
+                        <div class="mb-2">
+                            <span class="inline-block bg-rose-100 text-rose-700 text-xs font-semibold px-2 py-0.5 rounded mb-1">圖表一：非線性關係</span>
+                            <h3 class="text-base font-bold text-slate-800">入射角 <i>i</i> 對 折射角 <i>r</i> (<i>i</i> against <i>r</i>)</h3>
+                            <p class="text-xs text-slate-500">縱軸：入射角 <i>i</i> (°) ｜ 橫軸：折射角 <i>r</i> (°)</p>
+                        </div>
+                        <div class="relative w-full h-64 sm:h-72 mt-2">
+                            <canvas id="chart-angles"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- 圖表 2：sin i against sin r -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col">
+                        <div class="mb-2">
+                            <span class="inline-block bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded mb-1">圖表二：正比直線關係</span>
+                            <h3 class="text-base font-bold text-slate-800">sin <i>i</i> 對 sin <i>r</i> (sin <i>i</i> against sin <i>r</i>)</h3>
+                            <p class="text-xs text-slate-500">縱軸：sin <i>i</i> ｜ 橫軸：sin <i>r</i> (斜率 = <i>n</i>)</p>
+                        </div>
+                        <div class="relative w-full h-64 sm:h-72 mt-2">
+                            <canvas id="chart-sines"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8 text-center text-xs text-slate-500">
+        物理實驗室互動教學工具 • 斯涅耳定律 (Snell's Law) 數據視覺化
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. 狀態管理與初始設定
+        // ==========================================
+        let rowsData = [];
+        let angleChart = null;
+        let sineChart = null;
+
+        // 預設建立 7 列空白實驗記錄列
+        function initEmptyRows(count = 7) {
+            rowsData = [];
+            for (let idx = 0; idx < count; idx++) {
+                rowsData.push({ i: '', r: '' });
+            }
+            renderTable();
+            updateAnalysis();
+        }
+
+        // 顯示非阻斷式提示訊息 (取代 alert)
+        function showToast(message, icon = 'ℹ️') {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            box.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3000);
+        }
+
+        // ==========================================
+        // 2. 表格渲染與使用者互動邏輯
+        // ==========================================
+        function renderTable() {
+            const tbody = document.getElementById('data-table-body');
+            tbody.innerHTML = '';
+
+            rowsData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-blue-50/40 transition-colors';
+
+                // 計算數值
+                const calc = calculateRowValues(row.i, row.r);
+
+                tr.innerHTML = `
+                    <td class="py-2 px-2 font-medium text-slate-400 text-xs">${index + 1}</td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="number" step="any" min="0" max="90" placeholder="0~90"
+                            value="${row.i}"
+                            oninput="handleInputChange(${index}, 'i', this.value)"
+                            class="w-full max-w-[76px] mx-auto text-center font-medium text-slate-800 bg-slate-50 border border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-200 rounded-lg py-1.5 px-2 outline-none transition">
+                    </td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="number" step="any" min="0" max="90" placeholder="0~90"
+                            value="${row.r}"
+                            oninput="handleInputChange(${index}, 'r', this.value)"
+                            class="w-full max-w-[76px] mx-auto text-center font-medium text-slate-800 bg-slate-50 border border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-200 rounded-lg py-1.5 px-2 outline-none transition">
+                    </td>
+                    <td id="sini-${index}" class="py-2 px-2 font-mono text-xs sm:text-sm text-slate-600">${calc.sinIStr}</td>
+                    <td id="sinr-${index}" class="py-2 px-2 font-mono text-xs sm:text-sm text-slate-600">${calc.sinRStr}</td>
+                    <td id="ratio-${index}" class="py-2 px-2 font-mono text-xs sm:text-sm font-semibold text-emerald-700">${calc.ratioStr}</td>
+                    <td class="py-2 px-1">
+                        <button onclick="deleteRow(${index})" title="刪除此列" class="text-slate-300 hover:text-rose-500 p-1 rounded transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 計算單列 sin i, sin r 與折射率比值
+        function calculateRowValues(iVal, rVal) {
+            const hasI = iVal !== '' && !isNaN(parseFloat(iVal));
+            const hasR = rVal !== '' && !isNaN(parseFloat(rVal));
+
+            let sinIStr = '-';
+            let sinRStr = '-';
+            let ratioStr = '-';
+            let isValidPair = false;
+            let iNum = null, rNum = null, sinI = null, sinR = null, ratio = null;
+
+            if (hasI) {
+                iNum = parseFloat(iVal);
+                if (iNum >= 0 && iNum <= 90) {
+                    sinI = Math.sin((iNum * Math.PI) / 180);
+                    sinIStr = sinI.toFixed(3);
+                } else {
+                    sinIStr = '超出範圍';
+                }
+            }
+
+            if (hasR) {
+                rNum = parseFloat(rVal);
+                if (rNum >= 0 && rNum <= 90) {
+                    sinR = Math.sin((rNum * Math.PI) / 180);
+                    sinRStr = sinR.toFixed(3);
+                } else {
+                    sinRStr = '超出範圍';
+                }
+            }
+
+            if (sinI !== null && sinR !== null) {
+                isValidPair = true;
+                if (sinR === 0) {
+                    ratioStr = '不適用 (0°)';
+                } else {
+                    ratio = sinI / sinR;
+                    ratioStr = ratio.toFixed(2);
+                }
+            }
+
+            return { isValidPair, iNum, rNum, sinI, sinR, ratio, sinIStr, sinRStr, ratioStr };
+        }
+
+        // 當學生輸入數值時即時更新該列計算結果與圖表 (不重繪整個表格以保持輸入框焦點)
+        function handleInputChange(index, field, value) {
+            rowsData[index][field] = value;
+            
+            const calc = calculateRowValues(rowsData[index].i, rowsData[index].r);
+            document.getElementById(`sini-${index}`).textContent = calc.sinIStr;
+            document.getElementById(`sinr-${index}`).textContent = calc.sinRStr;
+            document.getElementById(`ratio-${index}`).textContent = calc.ratioStr;
+
+            // 檢查角度是否超出 0-90 度提示
+            const num = parseFloat(value);
+            if (value !== '' && (num < 0 || num > 90)) {
+                showToast('請輸入 0° 至 90° 之間的角度！', '⚠️');
+            }
+
+            updateAnalysis();
+        }
+
+        function addRow() {
+            rowsData.push({ i: '', r: '' });
+            renderTable();
+            updateAnalysis();
+        }
+
+        function deleteRow(index) {
+            if (rowsData.length <= 1) {
+                rowsData[0] = { i: '', r: '' };
+            } else {
+                rowsData.splice(index, 1);
+            }
+            renderTable();
+            updateAnalysis();
+        }
+
+        function clearAllData() {
+            initEmptyRows(7);
+            showToast('已清除所有實驗數據', '🧹');
+        }
+
+        // 載入半圓形玻璃塊典型課堂實驗數據 (折射率 n ≈ 1.50，含合理量度誤差)
+        function loadSampleData() {
+            rowsData = [
+                { i: '0',  r: '0' },
+                { i: '15', r: '10' },
+                { i: '30', r: '19.5' },
+                { i: '45', r: '28' },
+                { i: '60', r: '35' },
+                { i: '75', r: '40' },
+                { i: '',   r: '' }
+            ];
+            renderTable();
+            updateAnalysis();
+            showToast('已載入玻璃塊實驗範例數據 (n ≈ 1.50)', '✅');
+        }
+
+        // ==========================================
+        // 3. 線性回歸計算與統計分析
+        // ==========================================
+        function updateAnalysis() {
+            const validPoints = [];
+            const ratios = [];
+
+            rowsData.forEach(row => {
+                const calc = calculateRowValues(row.i, row.r);
+                if (calc.isValidPair) {
+                    validPoints.push({
+                        i: calc.iNum,
+                        r: calc.rNum,
+                        sinI: calc.sinI,
+                        sinR: calc.sinR
+                    });
+                    if (calc.ratio !== null && isFinite(calc.ratio)) {
+                        ratios.push(calc.ratio);
+                    }
+                }
+            });
+
+            // 依橫軸 r 從小到大排序，讓圖表一的連線平滑正確
+            validPoints.sort((a, b) => a.r - b.r);
+
+            // 更新有效組數與平均比值
+            document.getElementById('stat-valid-count').textContent = `有效數據組數：${validPoints.length} 組`;
+            if (ratios.length > 0) {
+                const avgN = ratios.reduce((sum, val) => sum + val, 0) / ratios.length;
+                document.getElementById('stat-avg-n').textContent = avgN.toFixed(2);
+            } else {
+                document.getElementById('stat-avg-n').textContent = '--';
+            }
+
+            // 計算 sin i (Y) 對 sin r (X) 的線性回歸 (最佳擬合直線 y = mx + c)
+            let regressionResult = null;
+            if (validPoints.length >= 2) {
+                regressionResult = computeLinearRegression(
+                    validPoints.map(p => p.sinR), // X 軸: sin r
+                    validPoints.map(p => p.sinI)  // Y 軸: sin i
+                );
+            }
+
+            if (regressionResult && !isNaN(regressionResult.slope)) {
+                const m = regressionResult.slope;
+                const c = regressionResult.intercept;
+                const r2 = regressionResult.r2;
+
+                document.getElementById('stat-slope').textContent = m.toFixed(3);
+                document.getElementById('stat-r2').textContent = r2.toFixed(4);
+                
+                const sign = c >= 0 ? '+' : '-';
+                document.getElementById('stat-equation').textContent = 
+                    `最佳擬合線：sin i = ${m.toFixed(2)} sin r ${sign} ${Math.abs(c).toFixed(3)}`;
+            } else {
+                document.getElementById('stat-slope').textContent = '--';
+                document.getElementById('stat-r2').textContent = '--';
+                document.getElementById('stat-equation').textContent = '請至少輸入 2 組有效數據以計算斜率';
+            }
+
+            updateCharts(validPoints, regressionResult);
+        }
+
+        // 最小平方法 (Ordinary Least Squares) 線性回歸
+        function computeLinearRegression(xArr, yArr) {
+            const n = xArr.length;
+            let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+
+            for (let k = 0; k < n; k++) {
+                sumX += xArr[k];
+                sumY += yArr[k];
+                sumXY += xArr[k] * yArr[k];
+                sumX2 += xArr[k] * xArr[k];
+                sumY2 += yArr[k] * yArr[k];
+            }
+
+            const denominator = n * sumX2 - sumX * sumX;
+            if (denominator === 0) return null;
+
+            const slope = (n * sumXY - sumX * sumY) / denominator;
+            const intercept = (sumY - slope * sumX) / n;
+
+            // 計算決定係數 R²
+            const meanY = sumY / n;
+            let ssTot = 0, ssRes = 0;
+            for (let k = 0; k < n; k++) {
+                const predY = slope * xArr[k] + intercept;
+                ssTot += Math.pow(yArr[k] - meanY, 2);
+                ssRes += Math.pow(yArr[k] - predY, 2);
+            }
+            const r2 = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot);
+
+            return { slope, intercept, r2 };
+        }
+
+        // ==========================================
+        // 4. Chart.js 雙圖表初始化與更新
+        // ==========================================
+        function initCharts() {
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 250 },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: { family: "'Inter', 'Noto Sans TC', sans-serif", size: 12 },
+                            usePointStyle: true
+                        }
+                    }
+                }
+            };
+
+            // 圖表 1：i against r (Y = i, X = r)
+            const ctxAngles = document.getElementById('chart-angles').getContext('2d');
+            angleChart = new Chart(ctxAngles, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: '實驗數據點 (r, i)',
+                            data: [],
+                            backgroundColor: '#e11d48',
+                            borderColor: '#e11d48',
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            showLine: true, // 連接成平滑曲線以顯示非線性趨勢
+                            tension: 0.35,
+                            borderWidth: 2,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            min: 0,
+                            suggestedMax: 60,
+                            title: {
+                                display: true,
+                                text: '折射角 r (°)',
+                                font: { weight: 'bold', size: 13 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        y: {
+                            min: 0,
+                            suggestedMax: 90,
+                            title: {
+                                display: true,
+                                text: '入射角 i (°)',
+                                font: { weight: 'bold', size: 13 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        }
+                    },
+                    plugins: {
+                        ...commonOptions.plugins,
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `折射角 r = ${ctx.parsed.x}°, 入射角 i = ${ctx.parsed.y}°`
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 圖表 2：sin i against sin r (Y = sin i, X = sin r)
+            const ctxSines = document.getElementById('chart-sines').getContext('2d');
+            sineChart = new Chart(ctxSines, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: '實驗數據點 (sin r, sin i)',
+                            data: [],
+                            backgroundColor: '#2563eb',
+                            borderColor: '#1d4ed8',
+                            pointRadius: 5,
+                            pointHoverRadius: 7
+                        },
+                        {
+                            label: '最佳擬合直線 (Best-Fit Line)',
+                            data: [],
+                            type: 'line',
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2.5,
+                            borderDash: [6, 4],
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            min: 0,
+                            suggestedMax: 0.8,
+                            title: {
+                                display: true,
+                                text: 'sin r',
+                                font: { weight: 'bold', size: 13 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        y: {
+                            min: 0,
+                            suggestedMax: 1.0,
+                            title: {
+                                display: true,
+                                text: 'sin i',
+                                font: { weight: 'bold', size: 13 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        }
+                    },
+                    plugins: {
+                        ...commonOptions.plugins,
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    if (ctx.datasetIndex === 0) {
+                                        return `sin r = ${ctx.parsed.x.toFixed(3)}, sin i = ${ctx.parsed.y.toFixed(3)}`;
+                                    }
+                                    return `擬合線: (${ctx.parsed.x.toFixed(3)}, ${ctx.parsed.y.toFixed(3)})`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts(validPoints, regressionResult) {
+            if (!angleChart || !sineChart) return;
+
+            // 更新圖表 1：i against r
+            angleChart.data.datasets[0].data = validPoints.map(p => ({ x: p.r, y: p.i }));
+            angleChart.update();
+
+            // 更新圖表 2：sin i against sin r 散點
+            sineChart.data.datasets[0].data = validPoints.map(p => ({ x: p.sinR, y: p.sinI }));
+
+            // 更新圖表 2：最佳擬合直線 (從 x=0 延伸至最大 sinR 稍外一點)
+            if (regressionResult && validPoints.length >= 2) {
+                const maxSinR = Math.max(...validPoints.map(p => p.sinR));
+                const endX = Math.min(1.0, Math.max(maxSinR * 1.08, 0.1));
+                const startY = regressionResult.intercept;
+                const endY = regressionResult.slope * endX + regressionResult.intercept;
+
+                sineChart.data.datasets[1].data = [
+                    { x: 0, y: Math.max(0, startY) },
+                    { x: endX, y: endY }
+                ];
+            } else {
+                sineChart.data.datasets[1].data = [];
+            }
+            sineChart.update();
+        }
+
+        // ==========================================
+        // 5. 匯出 CSV 功能
+        // ==========================================
+        function exportCSV() {
+            let csvContent = "\uFEFF實驗次數,入射角 i (度),折射角 r (度),sin i,sin r,折射率 n (sin i / sin r)\n";
+            let hasAny = false;
+
+            rowsData.forEach((row, idx) => {
+                const calc = calculateRowValues(row.i, row.r);
+                if (row.i !== '' || row.r !== '') {
+                    hasAny = true;
+                    csvContent += `${idx + 1},${row.i},${row.r},${calc.sinIStr},${calc.sinRStr},${calc.ratioStr}\n`;
+                }
+            });
+
+            if (!hasAny) {
+                showToast('目前表格沒有數據可匯出！', '⚠️');
+                return;
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', '斯涅耳定律實驗數據.csv');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('已成功下載 CSV 實驗數據檔！', '📥');
+        }
+
+        // 頁面載入完成後初始化
+        window.onload = function() {
+            initCharts();
+            initEmptyRows(7);
+        };
+    </script>
+</body>
+</html>
